@@ -1,34 +1,72 @@
-/// =============================================================================
-/// qr_scanner_view.dart
-/// -----------------------------------------------------------------------------
-/// Vista de escaneo QR. SOLO MAQUETA: muestra el marco con un placeholder
-/// de cámara y un botón "Simular escaneo" que navega a aula_info_view.
-/// La integración real con mobile_scanner se hará en la fase de funcionalidad.
-/// =============================================================================
 library;
 
 import 'package:flutter/material.dart';
+import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:provider/provider.dart';
 
 import '../../../core/icons/app_icons.dart';
 import '../../../core/routes/route_names.dart';
 import '../../../core/spacing/app_spacing.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_typography.dart';
-import '../../../core/widgets/primary_button.dart';
+import '../viewmodel/escaneo_viewmodel.dart';
 import '../widgets/qr_overlay.dart';
 
-class QrScannerView extends StatelessWidget {
+class QrScannerView extends StatefulWidget {
   const QrScannerView({super.key});
 
-  void _simular(BuildContext context) {
-    Navigator.of(context).pushNamed(
-      RouteNames.aulaInfo,
-      arguments: <String, dynamic>{'codigoAula': 'F-203'},
+  @override
+  State<QrScannerView> createState() => _QrScannerViewState();
+}
+
+class _QrScannerViewState extends State<QrScannerView> {
+  late final MobileScannerController _controller;
+  bool _navegando = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = MobileScannerController(
+      detectionSpeed: DetectionSpeed.noDuplicates,
+      facing: CameraFacing.back,
     );
   }
 
   @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _onDetect(BarcodeCapture capture) async {
+    if (_navegando) return;
+    final barcode = capture.barcodes.firstOrNull;
+    if (barcode?.rawValue == null) return;
+
+    final vm = context.read<EscaneoViewModel>();
+    vm.procesarQr(barcode!.rawValue!);
+
+    if (vm.estado == EscaneoEstado.exito && vm.payload != null) {
+      _navegando = true;
+      await _controller.stop();
+      if (!mounted) return;
+
+      await Navigator.of(context).pushNamed(
+        RouteNames.aulaInfo,
+        arguments: <String, dynamic>{'payload': vm.payload},
+      );
+
+      if (!mounted) return;
+      vm.reset();
+      _navegando = false;
+      await _controller.start();
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final vm = context.watch<EscaneoViewModel>();
+
     return Padding(
       padding: AppSpacing.paddingScreen,
       child: Column(
@@ -44,29 +82,86 @@ class QrScannerView extends StatelessWidget {
               borderRadius: BorderRadius.circular(12),
               child: Stack(
                 children: [
-                  Container(
-                    color: AppColors.textPrimary,
-                    width: double.infinity,
-                    child: const Center(
-                      child: Icon(
-                        AppIcons.qrScan,
-                        size: 80,
-                        color: AppColors.surfaceVariant,
+                  // Cámara real en lugar del placeholder negro
+                  MobileScanner(
+                    controller: _controller,
+                    onDetect: _onDetect,
+                    errorBuilder: (context, error, child) {
+                      return Container(
+                        color: AppColors.textPrimary,
+                        child: Center(
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              const Icon(
+                                AppIcons.error,
+                                color: Colors.white,
+                                size: 48,
+                              ),
+                              const SizedBox(height: 16),
+                              Text(
+                                'No se pudo acceder a la cámara',
+                                style: AppTypography.textTheme.bodyMedium
+                                    ?.copyWith(color: Colors.white),
+                              ),
+                              const SizedBox(height: 16),
+                              ElevatedButton(
+                                onPressed: () => _controller.start(),
+                                child: const Text('Reintentar'),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                  // Marco visual
+                  const QrOverlay(),
+                  // Mensaje QR ajeno
+                  if (vm.estado == EscaneoEstado.qrAjeno)
+                    Positioned(
+                      bottom: 16,
+                      left: 16,
+                      right: 16,
+                      child: Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: Colors.black87,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          'Este QR no pertenece al sistema GAMA',
+                          style: AppTypography.textTheme.bodyMedium
+                              ?.copyWith(color: Colors.white),
+                          textAlign: TextAlign.center,
+                        ),
                       ),
                     ),
-                  ),
-                  const QrOverlay(),
+                  // Mensaje error
+                  if (vm.estado == EscaneoEstado.error)
+                    Positioned(
+                      bottom: 16,
+                      left: 16,
+                      right: 16,
+                      child: Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: AppColors.error.withValues(alpha: 0.9),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          vm.error ?? 'Error al leer el QR',
+                          style: AppTypography.textTheme.bodyMedium
+                              ?.copyWith(color: Colors.white),
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                    ),
                 ],
               ),
             ),
           ),
           AppSpacing.vGapLg,
-          PrimaryButton(
-            label: 'Simular escaneo (demo)',
-            icon: AppIcons.qrScan,
-            onPressed: () => _simular(context),
-          ),
-          AppSpacing.vGapSm,
           OutlinedButton.icon(
             onPressed: () =>
                 Navigator.of(context).pushNamed(RouteNames.busqueda),
@@ -74,11 +169,6 @@ class QrScannerView extends StatelessWidget {
             label: const Text('Búsqueda manual'),
           ),
           AppSpacing.vGapSm,
-          TextButton(
-            onPressed: () =>
-                Navigator.of(context).pushNamed(RouteNames.sinConexion),
-            child: const Text('Probar vista "Sin conexión"'),
-          ),
         ],
       ),
     );

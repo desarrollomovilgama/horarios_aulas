@@ -7,25 +7,39 @@ library;
 
 import 'package:flutter/foundation.dart';
 
+import '../../../core/session/session_service.dart';
+import '../data/estatus_service.dart';
 import '../model/estatus_model.dart';
 
+enum EstatusEstado { idle, cargando, exito, error }
+
 class EstatusViewModel extends ChangeNotifier {
-  TipoEstatus _tipoSeleccionado = TipoEstatus.clase;
+  EstatusViewModel(this._session);
+
+  final SessionService _session;
+  final EstatusService _service = EstatusService();
+
+  TipoEstatus _tipoSeleccionado = TipoEstatus.comision;
   DateTime? _fechaInicio;
   DateTime? _fechaFin;
-  final List<EstatusDocente> _historial = [
-    EstatusDocente(
-      tipo: TipoEstatus.junta,
-      fechaInicio: DateTime.now().subtract(const Duration(days: 5)),
-      fechaFin: DateTime.now().subtract(const Duration(days: 5)),
-      observaciones: 'Junta de academia',
-    ),
-  ];
+  List<EstatusDocente> _historial = [];
+  EstatusEstado _estado = EstatusEstado.idle;
+  String? _error;
 
   TipoEstatus get tipoSeleccionado => _tipoSeleccionado;
   DateTime? get fechaInicio => _fechaInicio;
   DateTime? get fechaFin => _fechaFin;
   List<EstatusDocente> get historial => List.unmodifiable(_historial);
+  EstatusEstado get estado => _estado;
+  String? get error => _error;
+  bool get cargando => _estado == EstatusEstado.cargando;
+
+  bool get esValido {
+    print('esValido: fechaInicio=$_fechaInicio, fechaFin=$_fechaFin');
+    return _fechaInicio != null &&
+        _fechaFin != null &&
+        !_fechaFin!.isBefore(_fechaInicio!);
+  }
 
   void seleccionarTipo(TipoEstatus t) {
     _tipoSeleccionado = t;
@@ -42,24 +56,57 @@ class EstatusViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  bool get esValido =>
-      _fechaInicio != null &&
-      _fechaFin != null &&
-      !_fechaFin!.isBefore(_fechaInicio!);
+  Future<void> cargarHistorial() async {
+    final externalId = _session.usuario?.externalId?.isNotEmpty == true
+        ? _session.usuario!.externalId!
+        : _session.usuario?.correo?.split('@')[0] ?? '';
+    if (externalId.isEmpty) return;
 
-  void registrar() {
-    if (!esValido) return;
-    _historial.insert(
-      0,
-      EstatusDocente(
+    _estado = EstatusEstado.cargando;
+    notifyListeners();
+
+    try {
+      _historial = await _service.obtenerHistorial(externalId);
+      _estado = EstatusEstado.exito;
+    } catch (e) {
+      _estado = EstatusEstado.error;
+      _error = e.toString().replaceAll('Exception: ', '');
+    }
+
+    notifyListeners();
+  }
+
+  Future<bool> registrar() async {
+    if (!esValido) return false;
+
+    final externalId = _session.usuario?.externalId?.isNotEmpty == true
+        ? _session.usuario!.externalId!
+        : _session.usuario?.correo?.split('@')[0] ?? '';
+    print('REGISTRAR - externalId: $externalId, usuario: ${_session.usuario?.correo}');
+    if (externalId.isEmpty) return false;
+
+    _estado = EstatusEstado.cargando;
+    notifyListeners();
+
+    try {
+      await _service.registrar(
+        externalId: externalId,
         tipo: _tipoSeleccionado,
         fechaInicio: _fechaInicio!,
         fechaFin: _fechaFin!,
-      ),
-    );
-    _fechaInicio = null;
-    _fechaFin = null;
-    _tipoSeleccionado = TipoEstatus.clase;
-    notifyListeners();
+      );
+
+      _fechaInicio = null;
+      _fechaFin = null;
+      _tipoSeleccionado = TipoEstatus.comision;
+      _estado = EstatusEstado.exito;
+      notifyListeners();
+      return true;
+    } catch (e) {
+      _estado = EstatusEstado.error;
+      _error = e.toString().replaceAll('Exception: ', '');
+      notifyListeners();
+      return false;
+    }
   }
 }

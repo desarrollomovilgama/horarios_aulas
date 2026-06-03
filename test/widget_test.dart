@@ -5,14 +5,13 @@
 // =============================================================================
 
 import 'package:flutter_test/flutter_test.dart';
-
+import 'package:control_aulas/core/session/session_service.dart';
 import 'package:control_aulas/main.dart';
 
 void main() {
   testWidgets('La app arranca sin excepciones', (WidgetTester tester) async {
-    await tester.pumpWidget(const ControlAulasApp());
-    // Una bomba inicial es suficiente para validar que el árbol de widgets
-    // se construye correctamente.
+    final session = SessionService();
+    await tester.pumpWidget(ControlAulasApp(sessionService: session));
     await tester.pump();
   });
 }

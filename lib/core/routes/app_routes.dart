@@ -25,6 +25,8 @@ import '../../features/perfil/view/perfil_view.dart';
 import '../../features/solicitudes_apertura/view/confirmacion_view.dart';
 import '../../features/solicitudes_apertura/view/solicitud_view.dart';
 import 'route_names.dart';
+import '../../features/escaneo_qr/model/aula_model.dart';
+
 
 class AppRoutes {
   AppRoutes._();
@@ -44,10 +46,13 @@ class AppRoutes {
         return _build(const QrScannerView(), settings);
 
       case RouteNames.aulaInfo:
-        // Ejemplo de paso de parámetros entre pantallas (Fig. 47-48 del MPF).
         final args = settings.arguments as Map<String, dynamic>?;
+        final payload = args?['payload'];
+        if (payload == null || payload is! QrPayload) {
+          return _build(const _RutaNoEncontrada(), settings);
+        }
         return _build(
-          AulaInfoView(codigoAula: args?['codigoAula'] as String? ?? '---'),
+          AulaInfoView(payload: payload),
           settings,
         );
 
@@ -83,7 +88,12 @@ class AppRoutes {
       case RouteNames.solicitudApertura:
         final args = settings.arguments as Map<String, dynamic>?;
         return _build(
-          SolicitudView(codigoLab: args?['codigoLab'] as String? ?? '---'),
+          SolicitudView(
+            codigoLab: args?['codigoLab'] as String? ?? '---',
+            docente: args?['docente'] as String? ?? '---',
+            grupo: args?['grupo'] as String? ?? '---',
+            materia: args?['materia'] as String? ?? '---',
+          ),
           settings,
         );
 

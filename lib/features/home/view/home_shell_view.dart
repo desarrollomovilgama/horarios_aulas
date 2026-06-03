@@ -1,14 +1,7 @@
 /// =============================================================================
 /// home_shell_view.dart
 /// -----------------------------------------------------------------------------
-/// Shell principal con BottomNavigationBar. Apartado 4.2 (Patrones de
-/// estructura frecuentes — Figura 38) del MPF.
-///
-/// Pestañas:
-///   0. Inicio   → resumen del día y accesos rápidos
-///   1. Escanear → cámara para leer QR del aula
-///   2. Buscar   → búsqueda de aulas / docentes / materias
-///   3. Perfil   → datos del usuario y opciones (estatus, historial)
+/// Shell principal con BottomNavigationBar.
 /// =============================================================================
 library;
 
@@ -37,26 +30,20 @@ class HomeShellView extends StatelessWidget {
 class _HomeShellScaffold extends StatelessWidget {
   const _HomeShellScaffold();
 
-  static const _pestanas = <Widget>[
-    InicioView(),
-    QrScannerView(),
-    BusquedaView(),
-    PerfilView(),
-  ];
-
   static const _titulos = ['Inicio', 'Escanear QR', 'Búsqueda', 'Perfil'];
 
   @override
   Widget build(BuildContext context) {
     final vm = context.watch<HomeViewModel>();
+    final indice = vm.indiceActual;
+
     return Scaffold(
-      appBar: AppBar(title: Text(_titulos[vm.indiceActual])),
-      body: IndexedStack(
-        index: vm.indiceActual,
-        children: _pestanas,
-      ),
+      appBar: AppBar(title: Text(_titulos[indice])),
+      // Usamos esto en lugar de IndexedStack para que el scanner
+      // solo exista cuando la pestaña está activa
+      body: _buildBody(indice),
       bottomNavigationBar: BottomNavigationBar(
-        currentIndex: vm.indiceActual,
+        currentIndex: indice,
         onTap: vm.cambiarIndice,
         items: const [
           BottomNavigationBarItem(
@@ -78,5 +65,20 @@ class _HomeShellScaffold extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  Widget _buildBody(int indice) {
+    switch (indice) {
+      case 0:
+        return const InicioView();
+      case 1:
+        return const QrScannerView();
+      case 2:
+        return const BusquedaView();
+      case 3:
+        return const PerfilView();
+      default:
+        return const InicioView();
+    }
   }
 }

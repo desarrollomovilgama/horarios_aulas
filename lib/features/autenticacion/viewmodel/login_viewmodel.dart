@@ -2,18 +2,23 @@
 /// login_viewmodel.dart
 /// -----------------------------------------------------------------------------
 /// ViewModel del módulo de autenticación. Apartado 4.3 del MPF.
-/// SOLO MAQUETA: simula el login con un Future.delayed. La integración real
-/// con el Web Service SAM se implementará en una iteración posterior.
 /// =============================================================================
 library;
 
 import 'package:flutter/foundation.dart';
 
+import '../../../core/session/session_service.dart';
+import '../data/auth_service.dart';
 import '../model/usuario_model.dart';
 
 enum LoginEstado { idle, cargando, exito, error }
 
 class LoginViewModel extends ChangeNotifier {
+  LoginViewModel(this._session);
+
+  final SessionService _session;
+  final AuthService _authService = AuthService();
+
   LoginEstado _estado = LoginEstado.idle;
   String? _error;
   Usuario? _usuario;
@@ -23,15 +28,14 @@ class LoginViewModel extends ChangeNotifier {
   Usuario? get usuario => _usuario;
   bool get cargando => _estado == LoginEstado.cargando;
 
-  /// Mock de inicio de sesión. Reemplazar por consumo real al WS SAM.
   Future<bool> iniciarSesion({
     required String usuario,
     required String password,
   }) async {
-    if (usuario.trim().isEmpty || password.isEmpty) {
-      _estado = LoginEstado.error;
-      _error = 'Usuario y contraseña son obligatorios.';
-      notifyListeners();
+    final correo = usuario.trim();
+
+    if (correo.isEmpty || password.isEmpty) {
+      _setError('Usuario y contraseña son obligatorios.');
       return false;
     }
 
@@ -39,12 +43,31 @@ class LoginViewModel extends ChangeNotifier {
     _error = null;
     notifyListeners();
 
-    await Future<void>.delayed(const Duration(milliseconds: 800));
+    try {
+      final resultado = await _authService.login(
+        email: correo,
+        password: password,
+      );
 
-    _usuario = Usuario.demo();
-    _estado = LoginEstado.exito;
+      final token = resultado['token'] as String;
+      final usuarioAutenticado = resultado['usuario'] as Usuario;
+
+      await _session.setUsuario(usuarioAutenticado, token);
+
+      _usuario = usuarioAutenticado;
+      _estado = LoginEstado.exito;
+      notifyListeners();
+      return true;
+    } catch (e) {
+      _setError(e.toString().replaceAll('Exception: ', ''));
+      return false;
+    }
+  }
+
+  void _setError(String mensaje) {
+    _estado = LoginEstado.error;
+    _error = mensaje;
     notifyListeners();
-    return true;
   }
 
   void reset() {

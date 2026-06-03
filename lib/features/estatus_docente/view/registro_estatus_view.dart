@@ -10,6 +10,7 @@ import 'package:provider/provider.dart';
 
 import '../../../core/icons/app_icons.dart';
 import '../../../core/routes/route_names.dart';
+import '../../../core/session/session_service.dart';
 import '../../../core/spacing/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/widgets/primary_button.dart';
@@ -23,7 +24,7 @@ class RegistroEstatusView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ChangeNotifierProvider(
-      create: (_) => EstatusViewModel(),
+      create: (ctx) => EstatusViewModel(ctx.read<SessionService>()),
       child: const _Scaffold(),
     );
   }
@@ -32,13 +33,25 @@ class RegistroEstatusView extends StatelessWidget {
 class _Scaffold extends StatelessWidget {
   const _Scaffold();
 
-  void _registrar(BuildContext context) {
+  Future<void> _registrar(BuildContext context) async {
     final vm = context.read<EstatusViewModel>();
-    vm.registrar();
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Estatus registrado correctamente.')),
-    );
-    Navigator.of(context).pushNamed(RouteNames.listaEstatus);
+    final ok = await vm.registrar();
+
+    if (!context.mounted) return;
+
+    if (ok) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Estatus registrado correctamente.')),
+      );
+      Navigator.of(context).pushNamedAndRemoveUntil(
+        RouteNames.listaEstatus,
+            (route) => route.settings.name == RouteNames.home,
+      );
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(vm.error ?? 'Error al registrar.')),
+      );
+    }
   }
 
   @override
@@ -67,11 +80,17 @@ class _Scaffold extends StatelessWidget {
             onFin: vm.cambiarFechaFin,
           ),
           AppSpacing.vGapXxl,
-          PrimaryButton(
-            label: 'Registrar estatus',
-            icon: AppIcons.save,
-            onPressed: vm.esValido ? () => _registrar(context) : null,
-          ),
+          if (vm.cargando)
+            const Center(child: CircularProgressIndicator())
+          else
+            PrimaryButton(
+              label: 'Registrar estatus',
+              icon: AppIcons.save,
+              onPressed: vm.esValido ? () {
+                print('BOTON PRESIONADO - esValido: ${vm.esValido}');
+                _registrar(context);
+              } : null,
+            ),
         ],
       ),
     );

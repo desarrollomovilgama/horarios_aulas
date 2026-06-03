@@ -35,11 +35,13 @@ class ResultadoMateria {
 
 class ResultadoAula {
   const ResultadoAula({
+    required this.id,
     required this.codigo,
     required this.edificio,
     required this.disponible,
   });
 
+  final int id;
   final String codigo;
   final String edificio;
   final bool disponible;

@@ -1,75 +1,88 @@
 /// =============================================================================
 /// aula_info_view.dart
 /// -----------------------------------------------------------------------------
-/// Vista mostrada tras escanear un QR exitoso. Recibe el código del aula
-/// como parámetro (Figura 47 del MPF) y muestra horario del día.
+/// Vista mostrada tras escanear un QR exitoso.
+/// Muestra info del aula, horarios y ausencias del payload QR.
 /// =============================================================================
 library;
 
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../../core/icons/app_icons.dart';
 import '../../../core/routes/route_names.dart';
+import '../../../core/session/session_service.dart';
 import '../../../core/spacing/app_spacing.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/widgets/primary_button.dart';
 import '../model/aula_model.dart';
+import '../viewmodel/escaneo_viewmodel.dart';
+import '../widgets/docente_actual_card.dart';
 import '../widgets/horario_lista.dart';
 
 class AulaInfoView extends StatelessWidget {
-  const AulaInfoView({super.key, required this.codigoAula});
+  const AulaInfoView({super.key, required this.payload});
 
-  final String codigoAula;
+  final QrPayload payload;
 
-  static const _clasesDemo = <ClaseHorario>[
-    ClaseHorario(
-      materia: 'Auditoría Informática',
-      docente: 'Mtro. Gamaliel Castro González',
-      grupo: 'ISC-8A',
-      horaInicio: '09:00',
-      horaFin: '11:00',
-      estatus: EstatusClase.clase,
-    ),
-    ClaseHorario(
-      materia: 'Inteligencia Artificial',
-      docente: 'Dra. Mariana López',
-      grupo: 'ISC-8A',
-      horaInicio: '11:00',
-      horaFin: '13:00',
-      estatus: EstatusClase.clase,
-    ),
-    ClaseHorario(
-      materia: 'Programación Móvil',
-      docente: 'Mtro. Mauro Sánchez',
-      grupo: 'ISC-8B',
-      horaInicio: '13:00',
-      horaFin: '15:00',
-      estatus: EstatusClase.junta,
-    ),
-  ];
 
   @override
   Widget build(BuildContext context) {
+    final session = context.watch<SessionService>();
+    final esAlumno = session.esAlumno;
+    final puedeSolicitarApertura = !esAlumno;
+    final vm = context.read<EscaneoViewModel>();
+    final clases = vm.clasesHoy;
+    final claseActual = vm.claseActual;
+
     return Scaffold(
-      appBar: AppBar(title: Text('Aula $codigoAula')),
+      appBar: AppBar(title: Text('Aula ${payload.aula.nombre}')),
       body: ListView(
         padding: AppSpacing.paddingScreen,
         children: [
-          _Encabezado(codigo: codigoAula),
+          // Header del aula
+          _Encabezado(payload: payload),
           AppSpacing.vGapLg,
-          Text('Horario del día',
-              style: AppTypography.textTheme.titleLarge),
-          AppSpacing.vGapMd,
-          const HorarioLista(clases: _clasesDemo),
-          AppSpacing.vGapXl,
-          PrimaryButton(
-            label: 'Solicitar apertura (laboratorio)',
-            icon: AppIcons.doorOpen,
-            onPressed: () => Navigator.of(context).pushNamed(
-              RouteNames.solicitudApertura,
-              arguments: <String, dynamic>{'codigoLab': codigoAula},
+
+          // Docente actual (solo alumnos)
+          if (esAlumno && claseActual != null) ...[
+            Text(
+              'Docente en este momento',
+              style: AppTypography.textTheme.titleLarge,
             ),
+            AppSpacing.vGapMd,
+            DocenteActualCard(clase: claseActual),
+            AppSpacing.vGapXl,
+          ],
+
+          // Horarios del día
+          Text(
+            'Horario — ${payload.semestre.nombre}',
+            style: AppTypography.textTheme.titleLarge,
+          ),
+          AppSpacing.vGapMd,
+          HorarioLista(clases: clases),
+
+          // Ausencias
+          if (payload.ausencias.isNotEmpty) ...[
+            AppSpacing.vGapXl,
+            Text(
+              'Ausencias de docentes',
+              style: AppTypography.textTheme.titleLarge,
+            ),
+            AppSpacing.vGapMd,
+            ...payload.ausencias.map(
+                  (a) => _AusenciaCard(ausencia: a),
+            ),
+          ],
+          AppSpacing.vGapLg,
+          Text(
+            'QR generado el: ${payload.generadoEn}',
+            style: AppTypography.textTheme.bodySmall?.copyWith(
+              color: AppColors.textSecondary,
+            ),
+            textAlign: TextAlign.center,
           ),
         ],
       ),
@@ -78,9 +91,9 @@ class AulaInfoView extends StatelessWidget {
 }
 
 class _Encabezado extends StatelessWidget {
-  const _Encabezado({required this.codigo});
+  const _Encabezado({required this.payload});
 
-  final String codigo;
+  final QrPayload payload;
 
   @override
   Widget build(BuildContext context) {
@@ -106,11 +119,19 @@ class _Encabezado extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Aula $codigo',
-                      style: AppTypography.textTheme.headlineSmall),
                   Text(
-                    'Edificio F • Piso 2',
+                    payload.aula.nombre,
+                    style: AppTypography.textTheme.headlineSmall,
+                  ),
+                  Text(
+                    '${payload.aula.edificio} • ${payload.aula.nivel}',
                     style: AppTypography.textTheme.bodyMedium?.copyWith(
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                  Text(
+                    'Semestre: ${payload.semestre.nombre}',
+                    style: AppTypography.textTheme.bodySmall?.copyWith(
                       color: AppColors.textSecondary,
                     ),
                   ),
@@ -119,6 +140,35 @@ class _Encabezado extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _AusenciaCard extends StatelessWidget {
+  const _AusenciaCard({required this.ausencia});
+
+  final AusenciaQr ausencia;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      color: AppColors.warning.withValues(alpha: 0.12),
+      margin: const EdgeInsets.only(bottom: 8),
+      child: ListTile(
+        leading: const CircleAvatar(
+          backgroundColor: AppColors.warning,
+          child: Icon(AppIcons.warning, color: Colors.white),
+        ),
+        title: Text(
+          ausencia.docente,
+          style: AppTypography.textTheme.titleMedium,
+        ),
+        subtitle: Text(
+          '${ausencia.tipo}\nDel ${ausencia.inicio} al ${ausencia.fin}',
+          style: AppTypography.textTheme.bodySmall,
+        ),
+        isThreeLine: true,
       ),
     );
   }

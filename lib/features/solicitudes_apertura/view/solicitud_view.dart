@@ -2,7 +2,6 @@
 /// solicitud_view.dart
 /// -----------------------------------------------------------------------------
 /// Vista de solicitud de apertura/cierre de un laboratorio.
-/// Recibe el código del laboratorio como argumento (Figura 47 del MPF).
 /// =============================================================================
 library;
 
@@ -19,23 +18,45 @@ import '../viewmodel/solicitud_viewmodel.dart';
 import '../widgets/solicitud_card.dart';
 
 class SolicitudView extends StatelessWidget {
-  const SolicitudView({super.key, required this.codigoLab});
+  const SolicitudView({
+    super.key,
+    required this.codigoLab,
+    required this.docente,
+    required this.grupo,
+    required this.materia,
+  });
 
   final String codigoLab;
+  final String docente;
+  final String grupo;
+  final String materia;
 
   @override
   Widget build(BuildContext context) {
     return ChangeNotifierProvider(
       create: (_) => SolicitudViewModel(),
-      child: _Scaffold(codigoLab: codigoLab),
+      child: _Scaffold(
+        codigoLab: codigoLab,
+        docente: docente,
+        grupo: grupo,
+        materia: materia,
+      ),
     );
   }
 }
 
 class _Scaffold extends StatelessWidget {
-  const _Scaffold({required this.codigoLab});
+  const _Scaffold({
+    required this.codigoLab,
+    required this.docente,
+    required this.grupo,
+    required this.materia,
+  });
 
   final String codigoLab;
+  final String docente;
+  final String grupo;
+  final String materia;
 
   @override
   Widget build(BuildContext context) {
@@ -67,17 +88,35 @@ class _Scaffold extends StatelessWidget {
           AppSpacing.vGapXl,
           SolicitudCard(
             codigoLab: codigoLab,
-            docente: 'Mtro. Mauro Sánchez',
-            grupo: 'ISC-8B',
-            materia: 'Programación Móvil',
+            docente: docente,
+            grupo: grupo,
+            materia: materia,
           ),
           AppSpacing.vGapXxl,
-          PrimaryButton(
-            label: 'Confirmar solicitud',
-            icon: AppIcons.success,
-            onPressed: () => Navigator.of(context)
-                .pushReplacementNamed(RouteNames.confirmacionSolicitud),
-          ),
+          if (vm.estado == EstadoEnvio.enviando)
+            const Center(child: CircularProgressIndicator())
+          else
+            PrimaryButton(
+              label: 'Confirmar solicitud',
+              icon: AppIcons.success,
+              onPressed: () => vm.enviarSolicitud(
+                context: context,
+                codigoLab: codigoLab,
+                docente: docente,
+                grupo: grupo,
+                materia: materia,
+              ),
+            ),
+          if (vm.estado == EstadoEnvio.error) ...[
+            AppSpacing.vGapMd,
+            Text(
+              vm.error ?? 'Error al enviar la solicitud',
+              style: AppTypography.textTheme.bodySmall?.copyWith(
+                color: Colors.red,
+              ),
+              textAlign: TextAlign.center,
+            ),
+          ],
         ],
       ),
     );

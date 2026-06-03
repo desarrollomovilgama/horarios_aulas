@@ -28,12 +28,14 @@ extension TipoEstatusX on TipoEstatus {
 
 class EstatusDocente {
   const EstatusDocente({
+    this.id,
     required this.tipo,
     required this.fechaInicio,
     required this.fechaFin,
     this.observaciones,
   });
 
+  final int? id;
   final TipoEstatus tipo;
   final DateTime fechaInicio;
   final DateTime fechaFin;

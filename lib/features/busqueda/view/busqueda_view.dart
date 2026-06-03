@@ -12,6 +12,8 @@ import '../../../core/icons/app_icons.dart';
 import '../../../core/routes/route_names.dart';
 import '../../../core/spacing/app_spacing.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/widgets/empty_state.dart';
+import '../../../core/widgets/error_state.dart';
 import '../viewmodel/busqueda_viewmodel.dart';
 import '../widgets/aula_resultado.dart';
 import '../widgets/docente_resultado.dart';
@@ -23,51 +25,53 @@ class BusquedaView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ChangeNotifierProvider(
-      create: (_) => BusquedaViewModel(),
-      child: const _Scaffold(),
+      create: (_) => BusquedaViewModel()..cargarInicial(),
+      child: const _BusquedaScaffold(),
     );
   }
 }
 
-class _Scaffold extends StatelessWidget {
-  const _Scaffold();
+class _BusquedaScaffold extends StatelessWidget {
+  const _BusquedaScaffold();
 
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
       length: 3,
-      child: Column(
-        children: [
-          Padding(
-            padding: AppSpacing.paddingScreen,
-            child: TextField(
-              onChanged: context.read<BusquedaViewModel>().actualizarQuery,
-              decoration: const InputDecoration(
-                hintText: 'Buscar aula, docente o materia',
-                prefixIcon: Icon(AppIcons.search),
+      child: Scaffold(
+        body: Column(
+          children: [
+            Padding(
+              padding: AppSpacing.paddingScreen,
+              child: TextField(
+                onChanged: context.read<BusquedaViewModel>().actualizarQuery,
+                decoration: const InputDecoration(
+                  hintText: 'Buscar aula, docente o materia',
+                  prefixIcon: Icon(AppIcons.search),
+                ),
               ),
             ),
-          ),
-          const TabBar(
-            labelColor: AppColors.primary,
-            unselectedLabelColor: AppColors.textSecondary,
-            indicatorColor: AppColors.primary,
-            tabs: [
-              Tab(text: 'Aulas'),
-              Tab(text: 'Docentes'),
-              Tab(text: 'Materias'),
-            ],
-          ),
-          const Expanded(
-            child: TabBarView(
-              children: [
-                _TabAulas(),
-                _TabDocentes(),
-                _TabMaterias(),
+            const TabBar(
+              labelColor: AppColors.primary,
+              unselectedLabelColor: AppColors.textSecondary,
+              indicatorColor: AppColors.primary,
+              tabs: [
+                Tab(text: 'Aulas'),
+                Tab(text: 'Docentes'),
+                Tab(text: 'Materias'),
               ],
             ),
-          ),
-        ],
+            const Expanded(
+              child: TabBarView(
+                children: [
+                  _TabAulas(),
+                  _TabDocentes(),
+                  _TabMaterias(),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -79,6 +83,27 @@ class _TabAulas extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final vm = context.watch<BusquedaViewModel>();
+
+    if (vm.cargando) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
+    if (vm.estado == BusquedaEstado.error) {
+      return ErrorState(
+        title: 'Error al cargar aulas',
+        message: vm.error,
+        onRetry: vm.cargarInicial,
+      );
+
+    }
+
+    if (vm.aulas.isEmpty) {
+      return const EmptyState(
+        title: 'Sin resultados',
+        message: 'No se encontraron aulas.',
+      );
+    }
+
     return ListView.separated(
       padding: AppSpacing.paddingScreen,
       itemCount: vm.aulas.length,
@@ -100,12 +125,31 @@ class _TabDocentes extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final vm = context.watch<BusquedaViewModel>();
+
+    if (vm.cargando) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
+    if (vm.estado == BusquedaEstado.error) {
+      return ErrorState(
+        title: 'Error al cargar docentes',
+        message: vm.error,
+        onRetry: vm.cargarInicial,
+      );
+    }
+
+    if (vm.docentes.isEmpty) {
+      return const EmptyState(
+        title: 'Sin resultados',
+        message: 'No se encontraron docentes.',
+      );
+    }
+
     return ListView.separated(
       padding: AppSpacing.paddingScreen,
       itemCount: vm.docentes.length,
       separatorBuilder: (_, __) => AppSpacing.vGapSm,
-      itemBuilder: (_, i) =>
-          DocenteResultadoCard(docente: vm.docentes[i]),
+      itemBuilder: (_, i) => DocenteResultadoCard(docente: vm.docentes[i]),
     );
   }
 }
@@ -116,12 +160,31 @@ class _TabMaterias extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final vm = context.watch<BusquedaViewModel>();
+
+    if (vm.cargando) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
+    if (vm.estado == BusquedaEstado.error) {
+      return ErrorState(
+        title: 'Error al cargar materias',
+        message: vm.error,
+        onRetry: vm.cargarInicial,
+      );
+    }
+
+    if (vm.materias.isEmpty) {
+      return const EmptyState(
+        title: 'Sin resultados',
+        message: 'No se encontraron materias.',
+      );
+    }
+
     return ListView.separated(
       padding: AppSpacing.paddingScreen,
       itemCount: vm.materias.length,
       separatorBuilder: (_, __) => AppSpacing.vGapSm,
-      itemBuilder: (_, i) =>
-          MateriaResultadoCard(materia: vm.materias[i]),
+      itemBuilder: (_, i) => MateriaResultadoCard(materia: vm.materias[i]),
     );
   }
 }
